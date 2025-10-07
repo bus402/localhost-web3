@@ -15,8 +15,10 @@
     "@walletconnect/ethereum-provider": "^2.21.10",
     "@walletconnect/modal": "^2.7.0",
     "@walletconnect/types": "^2.21.10",
+    "axios": "^1.12.2",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "viem": "^2.38.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.43",

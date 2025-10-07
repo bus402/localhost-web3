@@ -1,11 +1,20 @@
 import React, { useState, useEffect } from 'react'
 import { EthereumProvider } from '@walletconnect/ethereum-provider'
+import { createSigner, withPaymentInterceptor } from 'x402-axios'
+import axios from 'axios'
+import { createWalletClient, http } from 'viem'
+import { base } from 'viem/chains'
 
-const ConnectWallet: React.FC = () => {
+interface ConnectWalletProps {
+  onWalletConnect: (x402Axios: any) => void
+}
+
+const ConnectWallet: React.FC<ConnectWalletProps> = ({ onWalletConnect }) => {
   const [isConnecting, setIsConnecting] = useState(false)
   const [isConnected, setIsConnected] = useState(false)
   const [account, setAccount] = useState<string | null>(null)
   const [provider, setProvider] = useState<EthereumProvider | null>(null)
+  const [x402Axios, setX402Axios] = useState<any>(null)
   
   // WalletConnect 프로젝트 ID - 실제 ID로 교체하세요
   const projectId = '055e855397177f38b11f5d5d1fccf449'
@@ -46,7 +55,7 @@ const ConnectWallet: React.FC = () => {
         chains: [8453], // Base Mainnet
         showQrModal: true,
         rpcMap: {
-          8453: 'https://mainnet.base.org'
+          8453: 'https://rpc.ankr.com/base'
         },
         metadata: {
           name: 'Shop Web',
@@ -78,9 +87,28 @@ const ConnectWallet: React.FC = () => {
           setAccount(accounts[0])
           setIsConnected(true)
           setProvider(ethereumProvider)
+          
+          // x402 axios 인스턴스 생성
+          try {
+            const client = createWalletClient({
+              account: ethereumProvider.accounts[0],
+              chain: base,
+              transport: http()
+            })
+            const x402AxiosInstance = withPaymentInterceptor(axios.create({
+              baseURL:'https://rpc.ankr.com/base'
+            }), client)
+            setX402Axios(x402AxiosInstance)
+            console.log('x402 axios 인스턴스 생성 완료')
+            onWalletConnect(x402AxiosInstance)
+          } catch (error) {
+            console.error('x402 axios 인스턴스 생성 실패:', error as Error)
+            onWalletConnect(null)
+          }
         } else {
           setAccount(null)
           setIsConnected(false)
+          setX402Axios(null)
         }
       })
 
@@ -121,73 +149,60 @@ const ConnectWallet: React.FC = () => {
   }
 
   return (
-    <div style={{ margin: '20px' }}>
-      {!isConnected ? (
+    <div style={{ 
+      display: 'flex', 
+      justifyContent: 'center', 
+      alignItems: 'center', 
+      minHeight: '100vh',
+      backgroundColor: '#f8f9fa'
+    }}>
+      <div style={{ textAlign: 'center' }}>
+        <h1 style={{ 
+          marginBottom: '30px', 
+          color: '#333',
+          fontSize: '2.5rem'
+        }}>
+          🛒 Coffee Shop
+        </h1>
+        <p style={{ 
+          marginBottom: '30px', 
+          color: '#666',
+          fontSize: '1.2rem'
+        }}>
+          지갑을 연결하여 쇼핑을 시작하세요
+        </p>
         <button
           onClick={connectWallet}
           disabled={isConnecting}
           style={{
-            padding: '12px 24px',
-            fontSize: '16px',
+            padding: '15px 30px',
+            fontSize: '18px',
+            fontWeight: 'bold',
             backgroundColor: '#007bff',
             color: 'white',
             border: 'none',
-            borderRadius: '8px',
+            borderRadius: '12px',
             cursor: isConnecting ? 'not-allowed' : 'pointer',
             opacity: isConnecting ? 0.6 : 1,
+            boxShadow: '0 4px 12px rgba(0,123,255,0.3)',
+            transition: 'all 0.2s ease'
+          }}
+          onMouseEnter={(e) => {
+            if (!isConnecting) {
+              e.currentTarget.style.backgroundColor = '#0056b3'
+              e.currentTarget.style.transform = 'translateY(-2px)'
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!isConnecting) {
+              e.currentTarget.style.backgroundColor = '#007bff'
+              e.currentTarget.style.transform = 'translateY(0)'
+            }
           }}
         >
           {isConnecting ? '연결 중...' : 'Connect Wallet'}
         </button>
-      ) : (
-        <div style={{ 
-          padding: '16px', 
-          border: '1px solid #28a745', 
-          borderRadius: '8px', 
-          backgroundColor: '#f8f9fa',
-          textAlign: 'center'
-        }}>
-          <p style={{ color: '#28a745', marginBottom: '12px', fontWeight: 'bold' }}>
-            ✅ 지갑이 연결되었습니다
-          </p>
-          {account && (
-            <div style={{ marginBottom: '12px' }}>
-              <p style={{ fontSize: '12px', color: '#666', margin: '0 0 4px 0' }}>
-                연결된 주소:
-              </p>
-              <p style={{ 
-                fontSize: '16px', 
-                color: '#333', 
-                fontFamily: 'monospace',
-                backgroundColor: '#e9ecef',
-                padding: '8px',
-                borderRadius: '4px',
-                margin: '0 0 8px 0',
-                wordBreak: 'break-all'
-              }}>
-                {account}
-              </p>
-              <p style={{ fontSize: '12px', color: '#666', margin: '0' }}>
-                (단축: {getShortAddress(account)})
-              </p>
-            </div>
-          )}
-          <button
-            onClick={disconnectWallet}
-            style={{
-              padding: '8px 16px',
-              fontSize: '14px',
-              backgroundColor: '#dc3545',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-            }}
-          >
-            연결 해제
-          </button>
-        </div>
-      )}
+      </div>
     </div>
   )
 }
